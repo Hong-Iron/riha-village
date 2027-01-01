@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<meta name="theme-color" content="#fffbf0">
+<link rel="icon" href="../icon.svg">
+<title>꽥꽥이 산책 - 리하 마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="style.css?v=58e42587">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".72"/></pattern>
+  <pattern id="grainsoft" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".4"/></pattern>
+</defs></svg>
+<canvas id="stage" role="img" aria-label="오리 옷을 입고 연못으로 걸어가는 리하"></canvas>
+<main id="app" data-mode="start">
+  <header id="top">
+    <button id="home" class="stk" aria-label="리하 마을로 돌아가기"></button>
+    <div id="mid">
+      <div id="title"><h1 class="logo" aria-label="꽥꽥이 산책"></h1></div>
+      <div id="track" role="progressbar" aria-label="연못까지" aria-valuemin="0" aria-valuemax="100"></div>
+      <div id="endtitle"><h2 class="logo" aria-label="연못 도착"></h2></div>
+    </div>
+    <button id="map" class="stk" aria-label="산책길 고르기"></button>
+  </header>
+  <p id="hint" role="status"></p>
+  <nav id="feet" aria-label="발 누르기">
+    <button id="left" class="stk foot" aria-label="왼발"></button>
+    <button id="right" class="stk foot" aria-label="오른발"></button>
+  </nav>
+  <nav id="acts" aria-label="도착한 뒤">
+    <button id="again" class="stk" aria-label="한 번 더 걷기"></button>
+    <button id="next" class="stk" aria-label="다음 길로 가기"></button>
+  </nav>
+  <section id="ask" hidden role="dialog" aria-modal="true" aria-labelledby="askt">
+    <div id="sheet"><div id="askbg"></div><div id="askin"><h2 id="askt"></h2><p id="askp"></p><div id="askb"></div></div></div>
+  </section>
+</main>
+<script src="paper.js?v=58e42587"></script>
+<script src="sprites.js?v=58e42587"></script>
+<script src="sfx.js?v=58e42587"></script>
+<script src="game.js?v=58e42587"></script>
+</body>
+</html>

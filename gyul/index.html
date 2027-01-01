@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<meta name="theme-color" content="#fffbf0">
+<link rel="icon" href="../icon.svg">
+<title>귤 하나 더 - 리하 마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="ui.css?v=3be337e6">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".72"/></pattern>
+  <pattern id="grainsoft" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".4"/></pattern>
+</defs></svg>
+<main id="app" data-mode="play">
+  <div id="back" class="layer"></div>
+  <div id="slice" class="layer"></div>
+  <canvas id="riha" role="img" aria-label="귤을 기다리는 리하"></canvas>
+  <img id="prize" alt="볼 안에 귤을 가득 넣은 리하">
+  <div id="front" class="layer"></div>
+  <div id="play"></div>
+  <div id="bubble" aria-hidden="true"></div>
+
+  <header id="top">
+    <button id="home" class="stk" aria-label="리하 마을로 돌아가기"></button>
+    <div id="title"><h1 class="logo" aria-label="귤 하나 더"></h1><p id="hint" role="status"></p></div>
+    <div id="count" class="stk" role="img"></div>
+  </header>
+
+  <section id="result" aria-label="다 먹었어요" hidden>
+    <div id="album"></div>
+    <button id="again" class="stk" aria-label="하나 더! 다시 하기"></button>
+  </section>
+  <div id="confetti" class="layer"></div>
+  <div id="oops" role="alert" hidden><div><p></p><button id="reload" class="stk"></button></div></div>
+</main>
+<script src="paper.js?v=3be337e6"></script>
+<script src="sfx.js?v=3be337e6"></script>
+<script src="riha.js?v=3be337e6"></script>
+<script src="game.js?v=3be337e6"></script>
+</body>
+</html>

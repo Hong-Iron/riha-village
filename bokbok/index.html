@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<meta name="theme-color" content="#fffbf0">
+<link rel="icon" href="../icon.svg">
+<title>복복복 - 리하 마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="ui.css?v=4cff680d">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".72"/></pattern>
+  <pattern id="grainsoft" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".4"/></pattern>
+</defs></svg>
+<main id="app" data-mode="ready">
+  <div id="back" class="layer"></div>
+  <div id="body" class="layer"><canvas id="stage" aria-label="머리를 쓰다듬을 수 있는 리하 사진"></canvas></div>
+  <div id="spots" class="layer"></div>
+  <div id="front" class="layer"></div>
+  <div id="hand" aria-hidden="true"></div>
+  <div id="fx" class="layer" aria-hidden="true"></div>
+  <div id="touch"></div>
+
+  <header id="top">
+    <button id="home" class="stk" aria-label="리하 마을로 돌아가기"></button>
+    <div id="title"><h1 aria-label="복복복" class="logo"></h1><p id="hint" role="status"></p></div>
+    <button id="mute" class="stk"></button>
+  </header>
+
+  <div id="mood" role="progressbar" aria-label="리하 기분" aria-valuemin="0" aria-valuemax="100"></div>
+  <div id="badge" hidden></div>
+  <div id="acts" hidden><button id="leave" class="stk"></button><button id="again" class="stk"></button></div>
+
+  <div id="ask" hidden><div id="sheet" role="alertdialog" aria-modal="true" aria-labelledby="askt" aria-describedby="askp"><div id="askbg"></div><div id="askin"><h2 id="askt"></h2><p id="askp"></p><div id="askb"></div></div></div></div>
+</main>
+<script>
+  // 프로그램 파일을 못 받으면 한 번은 스스로 다시 열고, 그래도 안 되면 빈 화면 대신 이유를 보여 준다
+  var gone = false;
+  function lost() {
+    if (gone) return; gone = true;
+    try { if (!sessionStorage.getItem('riha-bok-retry')) { sessionStorage.setItem('riha-bok-retry', '1'); setTimeout(function () { location.reload(); }, 400); return; } } catch (_) { /* 저장을 막아 둔 브라우저 */ }
+    document.getElementById('askt').textContent = '게임이 덜 열렸어요';
+    document.getElementById('askp').textContent = '인터넷이 잠깐 끊긴 것 같아요.\n다시 열어 주세요.';
+    document.getElementById('askb').innerHTML = '<button class="plain" onclick="location.reload()">다시 열기</button>';
+    document.getElementById('ask').hidden = false;
+  }
+</script>
+<script src="paper.js?v=4cff680d" onerror="lost()"></script>
+<script src="sfx.js?v=4cff680d" onerror="lost()"></script>
+<script src="pet.js?v=4cff680d" onerror="lost()"></script>
+<script src="game.js?v=4cff680d" onerror="lost()"></script>
+</body>
+</html>

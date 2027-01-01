@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<meta name="theme-color" content="#fffbf0">
+<link rel="icon" href="../icon.svg">
+<title>리하 소환 - 리하 마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="ui.css?v=0f9e59fa">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".72"/></pattern>
+  <pattern id="grainsoft" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".4"/></pattern>
+</defs></svg>
+<main id="app" data-mode="home">
+  <!-- 마을: 첫 화면과 끝 화면 -->
+  <div id="back" class="layer"></div>
+  <div id="front" class="layer"></div>
+  <div id="crowd"></div>
+  <div id="runner"></div>
+  <div id="card" aria-label="김밥을 앙 문 리하"></div>
+
+  <!-- 놀이: 리하들이 미끄러져 내려오는 색종이 길 -->
+  <section id="sheet" aria-label="리하들이 내려오는 길">
+    <div id="tilt"><div id="lanes"></div><div id="field"></div></div>
+    <div id="hill" class="layer"></div>
+    <div id="line"></div>
+  </section>
+
+  <div id="title"><h1 class="logo" aria-label="리하 소환"></h1></div>
+  <div id="board" role="status"></div>
+  <button id="home" class="stk" aria-label="리하 마을로 돌아가기"></button>
+
+  <button id="gim" aria-label="김 흔들기"></button>
+  <button id="mega" class="stk" aria-label="리하 부르기"></button>
+  <button id="again" class="stk" aria-label="또 부르기"></button>
+  <div id="air"></div>
+
+  <div id="ask" hidden><div id="sheetask" role="alertdialog" aria-modal="true" aria-labelledby="askt" aria-describedby="askp"><div id="askbg"></div><div id="askin"><h2 id="askt"></h2><p id="askp"></p><div id="askb"></div></div></div></div>
+</main>
+<script src="pics.js?v=0f9e59fa"></script>
+<script src="paper.js?v=0f9e59fa"></script>
+<script src="sfx.js?v=0f9e59fa"></script>
+<script src="game.js?v=0f9e59fa"></script>
+</body>
+</html>

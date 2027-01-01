@@ -1,0 +1,176 @@
+/* 리하 마을 - 낮잠 4시간. 색종이 재질은 paper.js, 그림은 art.js, 여기는 자리와 움직임. */
+:root { --ink: #3b2a1e; --red: #cc3b28; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fffbf0; color: var(--ink); overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body { font: 700 20px/1.2 Gaegu, 'Apple SD Gothic Neo', sans-serif; }
+#app { visibility: visible !important; position: relative; width: 100%; max-width: 480px; height: 100vh; height: 100dvh; margin: 0 auto; }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+svg { overflow: visible; }
+.layer > svg { position: absolute; left: 0; top: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; touch-action: manipulation; }
+h1, h2, p { margin: 0; font-weight: inherit; }
+[hidden] { display: none !important; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 7px; border-radius: 4px; }
+
+/* 스티커 */
+.stk { position: relative; display: block; flex: none; }
+.stk svg { position: absolute; left: 0; top: 0; }
+.stk::after { content: ''; position: absolute; inset: -6px; }
+.face { position: absolute; inset: 0; transition: translate .1s ease-out; }
+.stk:active .face { translate: 0 6px; }
+.name { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font: 400 17px/20px 'Bagel Fat One', Jua, sans-serif; }
+
+/* 색종이 글자 */
+.logo { position: relative; display: inline-block; white-space: nowrap; font: 400 50px/54px 'Bagel Fat One', Jua, sans-serif; }
+.logo i { position: relative; display: inline-block; font-style: normal; }
+.logo .sp { width: .2em; }
+.logo .lb i:not(.sp) { -webkit-text-stroke: 10px #fff; filter: drop-shadow(0 4px 0 #dcbf85) drop-shadow(0 2px 1px rgba(59, 42, 30, .25)); }
+.logo .lt { position: absolute; left: 0; top: 0; }
+.logo b { position: absolute; left: 0; top: 0; font-weight: 400; color: transparent; opacity: .75; background: url(grain.png) 0 0 / 200px; -webkit-background-clip: text; background-clip: text; }
+
+/* 풍경 */
+/* 서서히 바뀌는 효과는 놀이 중에만 건다. 처음부터 걸면 화면을 늦게 그리는 탭에서 저녁색에 멈춰 보인다 */
+[data-mode=play] #sky rect { transition: fill 3s linear; }
+[data-mode=play] #dusk { transition: opacity 3s linear; }
+#sun { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+[data-mode=play] #sun { transition: transform 1s linear; }
+#sun svg { position: absolute; left: -52px; top: -52px; }
+#dusk { inset: 0 -900px; background: #e8905c; mix-blend-mode: multiply; opacity: 0; }
+
+/* 위 */
+#top { position: absolute; z-index: 6; left: 12px; right: 12px; top: calc(var(--sat) + 12px); height: 78px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+#top .stk { pointer-events: auto; }
+#clock { text-align: center; visibility: hidden; }
+#clock .logo { font-size: 70px; line-height: 72px; }
+#clock .logo i { width: .6em; text-align: center; }
+#clock .logo i.c { width: .3em; }
+#clock .logo .lt b { left: 0; right: 0; }
+#clock.hold { animation: shiver .32s linear 3; }
+[data-mode=play] #clock, [data-mode=wake] #clock { visibility: visible; }
+
+/* 첫 화면 제목 */
+#title { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; display: none; }
+#title .logo { font-size: var(--big); line-height: 1.06; }
+#title .logo .sp { display: block; width: 0; height: 0; }
+#title p { margin-top: 12px; font-size: 23px; line-height: 24px; letter-spacing: -.5px; word-spacing: -3px; }
+[data-mode=title] #title { display: block; }
+
+/* 리하 */
+#bed { position: absolute; }
+#riha, #pat { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#riha { transform-origin: 45% 80%; animation: breathe 3.6s ease-in-out infinite; }
+#riha img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; visibility: hidden; filter: drop-shadow(0 2px 2px rgba(59, 42, 30, .28)); }
+#riha img.on { visibility: visible; }
+#pat { left: 3%; top: 22%; width: 94%; height: 72%; border-radius: 40px; }
+@keyframes breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.008, 1.018); } }
+#zz { position: absolute; left: 9%; top: 24%; font: 400 30px/30px 'Bagel Fat One', sans-serif; color: #5f93c9; pointer-events: none; }
+#zz i { position: absolute; left: 0; top: 0; font-style: normal; opacity: 0; -webkit-text-stroke: 6px #fff; paint-order: stroke fill; animation: zz 3.9s ease-out infinite; }
+#zz i:nth-child(2) { animation-delay: 1.3s; } #zz i:nth-child(3) { animation-delay: 2.6s; }
+@keyframes zz { 0% { transform: translate(0, 10px) scale(.5); opacity: 0; } 18% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-26px, -64px) scale(1.25) rotate(-12deg); opacity: 0; } }
+.stir #zz { visibility: hidden; }
+
+/* 소리 스티커 */
+.noise { position: absolute; z-index: 2; touch-action: none; }
+.noise::after { content: ''; position: absolute; inset: -8px; }
+.noise svg { position: absolute; left: 0; top: 0; }
+.noise .in, .noise .mv, .noise .sh { position: absolute; inset: 0; }
+.noise .in { animation: pop .34s cubic-bezier(.2, 1.5, .4, 1) both; }
+.noise .sh { animation: shake .34s ease-in-out infinite; transform-origin: 50% 70%; }
+.noise.mad .sh { animation: shakebig .2s ease-in-out infinite; }
+.noise .burst { transform-box: fill-box; transform-origin: 50% 50%; animation: loud .5s ease-in-out infinite alternate; }
+/* 둥근 제목 글꼴은 '위이잉'이 '위미잉'처럼 읽혀서, 소리 글자는 본문 글꼴을 굵게 쓴다 */
+.noise .word.fat { font-family: 'Bagel Fat One', Jua, sans-serif; font-weight: 400; -webkit-text-stroke: 0; }   /* '짹'과 '빵'은 반대로 이 글꼴이 또렷하다 */
+.noise .word { position: absolute; text-align: center; white-space: nowrap; font-weight: 700; letter-spacing: -.02em; -webkit-text-stroke: .05em currentColor; animation: loud .5s ease-in-out infinite alternate; }
+.noise.mad .burst, .noise.mad .word { animation-name: louder; animation-duration: .22s; }
+.noise.slide .mv { animation: slide 2.6s ease-in-out infinite alternate; }
+.noise.hop .mv { animation: hop 1.1s ease-in-out infinite; }
+.noise.buzz .mv { animation: buzz 2.8s linear infinite; }
+.noise.poke .in { animation: poke .16s ease-out; }
+.noise.off { pointer-events: none; }
+.noise.off :is(.mv, .sh, .burst) { animation-play-state: paused; }
+.noise.off .in { animation: hush .75s ease-in both; }
+.noise.gone { pointer-events: none; }
+.noise.gone .in { animation: leave .3s ease-in both; }
+@keyframes pop { 0% { transform: scale(.2) rotate(-14deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes poke { 0% { transform: scale(.86); } 100% { transform: none; } }
+@keyframes hush { 0% { transform: scale(.88, .8); } 18%, 62% { transform: scale(.94); opacity: 1; } 100% { transform: translateY(26px) scale(.7); opacity: 0; } }
+@keyframes leave { to { transform: scale(.4); opacity: 0; } }
+@keyframes shake { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes shakebig { 0%, 100% { transform: rotate(-5deg) translateX(-2px); } 50% { transform: rotate(5deg) translateX(2px); } }
+@keyframes loud { from { scale: .96; } to { scale: 1.04; } }
+@keyframes louder { from { scale: 1.04; } to { scale: 1.17; } }
+@keyframes slide { from { transform: translateX(-34%); } to { transform: translateX(34%); } }
+@keyframes hop { 0%, 100% { transform: none; } 50% { transform: translateY(-12px); } }
+@keyframes buzz { 0%, 100% { transform: none; } 20% { transform: translate(18px, -14px); } 40% { transform: translate(-6px, -24px); } 60% { transform: translate(-22px, -4px); } 80% { transform: translate(-8px, 12px); } }
+
+/* 짧은 말 조각: 쉿, 토닥, 으응 */
+#tags { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.tag { position: absolute; width: 0; height: 0; animation: tag .95s ease-out both; }
+.tag.long { animation-duration: 1.7s; }
+.tag svg { position: absolute; }
+.tag span { position: absolute; white-space: nowrap; text-align: center; font: 700 28px/40px Gaegu, sans-serif; letter-spacing: -1px; word-spacing: -4px; -webkit-text-stroke: .8px currentColor; }
+@keyframes tag { 0% { transform: scale(.4); opacity: 0; } 14% { transform: scale(1.1); opacity: 1; } 24% { transform: none; } 75% { transform: translateY(-8px); opacity: 1; } 100% { transform: translateY(-18px); opacity: 0; } }
+@keyframes shiver { 0%, 100% { transform: none; } 30% { transform: translateX(-4px) rotate(-1.5deg); } 70% { transform: translateX(4px) rotate(1.5deg); } }
+
+/* 꿈 */
+#dream { position: absolute; z-index: 5; width: 176px; height: 150px; pointer-events: none; animation: pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+#dream svg { position: absolute; left: 0; top: 0; }
+#dream span { position: absolute; left: 0; right: 0; top: 103px; text-align: center; font-size: 23px; line-height: 24px; }
+#dream .pic { position: absolute; left: 48px; top: 20px; width: 80px; height: 80px; }
+#dream.fly { transition: transform .55s cubic-bezier(.5, 0, .6, 1); animation: none; }
+#dream.fly > svg, #dream.fly > span { opacity: 0; transition: opacity .15s; }
+
+/* 꿈 줄 */
+#tray { position: absolute; z-index: 1; left: 17px; right: 17px; bottom: calc(var(--sab) + 20px); height: 82px; visibility: hidden; }
+#tray svg { position: absolute; left: 0; top: 0; }
+#tray .slot { position: absolute; top: 4px; width: 54px; height: 54px; }
+#tray .slot.new { animation: pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+#tray span { position: absolute; top: 58px; text-align: center; font-size: 19px; line-height: 20px; }
+[data-mode=play] #tray, [data-mode=wake] #tray { visibility: visible; }
+
+/* 아래 버튼 */
+#acts { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(var(--sab) + 20px); display: flex; justify-content: center; gap: 18px; }
+#acts .name { font-size: 21px; line-height: 56px; text-align: left; }
+[data-mode=play] #acts, [data-mode=wake] #acts { display: none; }
+
+/* 누르는 손 */
+#hand { position: absolute; z-index: 5; width: 0; height: 0; pointer-events: none; }
+#hand svg { position: absolute; left: 0; top: -47px; transform-origin: 0 47px; animation: press 1s ease-in-out infinite; }
+@keyframes press { 0%, 100% { transform: rotate(52deg) translateX(16px); } 50% { transform: rotate(52deg) translateX(0); } }
+
+/* 끝 */
+#end { position: absolute; inset: 0; }
+[data-mode=end] :is(#bed, #ground, #noises, #tray, #sun, #hills, #dusk) { visibility: hidden; }
+#etitle { position: absolute; left: 74px; right: 74px; top: calc(var(--sat) + 10px); text-align: center; }
+#etitle .logo { font-size: 48px; line-height: 54px; }
+#esay { margin-top: 8px; font-size: 20px; line-height: 20px; white-space: nowrap; letter-spacing: -.5px; }
+#wake { position: absolute; transform-origin: 60% 100%; filter: drop-shadow(0 3px 2px rgba(59, 42, 30, .28)); animation: peek .7s cubic-bezier(.2, 1.3, .4, 1) both, sway 3.4s ease-in-out .7s infinite; }
+@keyframes peek { from { transform: translateX(46px) rotate(5deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sway { 0%, 100% { transform: none; } 50% { transform: rotate(-1.2deg); } }
+#dreams { position: absolute; left: 17px; right: 17px; height: 108px; }
+#dreams svg { position: absolute; left: 0; top: 0; }
+#dreams .slot { position: absolute; top: 8px; width: 62px; height: 62px; animation: pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+#dreams span { position: absolute; top: 74px; text-align: center; font-size: 19px; line-height: 22px; letter-spacing: -.5px; white-space: nowrap; }
+
+/* 종이 한 장 */
+#ask { position: absolute; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; }
+#ask::before { content: ''; position: absolute; inset: 0 -100vw; background: rgba(59, 42, 30, .45); }
+#sheet { position: relative; width: min(330px, calc(100% - 32px)); }
+#askbg svg { position: absolute; left: 0; top: 0; }
+#askin { position: relative; padding: 20px 16px 24px; text-align: center; }
+#askt { font-size: 28px; line-height: 32px; letter-spacing: -1px; }
+#askp { margin: 10px 0 18px; font-size: 21px; line-height: 27px; word-break: keep-all; white-space: pre-line; }
+#askb { display: flex; justify-content: center; }
+#askb .name { line-height: 50px; font-size: 19px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 2px; }
+.grid div { position: relative; height: 82px; font-size: 18px; line-height: 20px; letter-spacing: -.8px; padding-top: 60px; white-space: nowrap; }
+.grid svg { position: absolute; left: 50%; top: 2px; margin-left: -28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #riha, #zz i, #wake, .noise .mv, .noise .sh, .noise .burst, .noise .word, #hand svg, #clock.hold { animation: none !important; }
+  #zz i:first-child { opacity: 1; } .face, [data-mode=play] #sun { transition: none; } #hand svg { transform: rotate(52deg); }
+}
+.noise.demo .sh { animation-duration: 1.1s; }
