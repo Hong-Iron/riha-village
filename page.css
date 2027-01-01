@@ -1,0 +1,10 @@
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; visibility: hidden; }
+#stage.on { visibility: visible; }
+#stage img { -webkit-user-drag: none; }
+sc-if { display: contents; }
+sc-if[hidden] { display: none; }
+#note { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); margin: 0; padding: 10px 20px; border-radius: 12px; background: #3b2a1e; color: #fffbf0; font: 700 22px/28px Gaegu, 'Apple SD Gothic Neo', sans-serif; white-space: nowrap; transform: translate(-50%, 12px); opacity: 0; transition: opacity .16s ease-out, transform .16s ease-out; pointer-events: none; }
+#note.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #note { transition: none; } }

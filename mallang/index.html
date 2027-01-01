@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noimageindex">
+<link rel="icon" href="../icon.svg">
+<meta name="theme-color" content="#fffbf0">
+<title>말랑 볼 - 리하 마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".72"/></pattern>
+  <pattern id="grainsoft" width="200" height="200" patternUnits="userSpaceOnUse"><image href="grain.png" width="200" height="200" opacity=".4"/></pattern>
+</defs></svg>
+<main id="app" data-mode="play">
+  <div id="back" class="layer"></div>
+  <canvas id="stage" aria-label="볼과 배를 누르거나 당길 수 있는 리하 사진"></canvas>
+  <div id="front" class="layer"></div>
+
+  <header id="top">
+    <button id="home" class="stk" aria-label="리하 마을로 돌아가기"></button>
+    <div id="title"><h1 aria-label="말랑 볼" class="logo"></h1><p id="hint"></p></div>
+    <div id="timer" role="timer" aria-label="녹화 중"></div>
+    <button id="rec" class="stk" aria-label="녹화 시작"></button>
+  </header>
+
+  <nav id="nav" aria-label="사진 넘기기">
+    <button id="prev" class="stk" aria-label="이전 사진"></button>
+    <div id="where"></div>
+    <button id="next" class="stk" aria-label="다음 사진"></button>
+  </nav>
+  <p id="say" class="sr" role="status"></p>
+
+  <section id="result" aria-label="녹화한 영상" hidden>
+    <div id="desk" class="layer"></div>
+    <button id="close" class="stk" aria-label="영상 닫고 게임으로"></button>
+    <div id="rtitle"><h2 class="logo" aria-label="영상 완성"></h2><p id="rnote" role="status"></p></div>
+    <div id="frame"><div id="paper"></div><div id="clip"></div><div id="bar"><button id="play" aria-label="다시 보기"></button><div id="track"><i></i></div><span id="dur"></span></div></div>
+    <div id="acts"><button id="again" class="stk"></button><button id="save" class="stk"></button></div>
+  </section>
+
+  <div id="ask" hidden><div id="sheet" role="alertdialog" aria-modal="true" aria-labelledby="askt" aria-describedby="askp"><div id="askbg"></div><div id="askin"><h2 id="askt"></h2><p id="askp"></p><div id="askb"></div></div></div></div>
+</main>
+<script src="photos.js"></script>
+<script src="engine.js"></script>
+<script src="paper.js"></script>
+<script src="sfx.js"></script>
+<script src="recorder.js"></script>
+<script>
+  // 말랑한 구역. x, y, rx, ry = 사진 안의 비율(0~1), grip = 한 번에 잡히는 살의 크기(사진 폭 기준)
+  const Z = (name, x, y, rx, ry, grip) => ({ name, x, y, rx, ry, grip });
+  const STAGES = [
+    { id: 'cheek1', group: '볼', zones: [Z('왼볼', .43, .42, .14, .10, .13), Z('오른볼', .77, .41, .10, .10, .12)] },
+    { id: 'cheek2', group: '볼', zones: [Z('왼볼', .34, .41, .08, .08, .09), Z('오른볼', .59, .41, .08, .08, .09)] },
+    { id: 'cheek3', group: '볼', zones: [Z('왼볼', .28, .34, .08, .065, .09), Z('오른볼', .56, .335, .08, .065, .09)] },
+    { id: 'belly1', group: '배', zones: [Z('배', .48, .60, .25, .12, .20)] },
+    { id: 'belly2', group: '배', zones: [Z('배', .50, .48, .22, .10, .17)] },
+    { id: 'belly3', group: '배', zones: [Z('배', .50, .61, .23, .075, .13)] },
+    { id: 'body1', group: '전신', zones: [Z('왼볼', .41, .195, .055, .033, .055), Z('오른볼', .59, .195, .055, .033, .055), Z('배', .51, .40, .15, .07, .11)] },
+    { id: 'body2', group: '전신', zones: [Z('왼볼', .395, .195, .055, .026, .05), Z('오른볼', .56, .195, .055, .026, .05), Z('배', .53, .46, .22, .075, .15)] },
+    { id: 'body3', group: '전신', zones: [Z('왼볼', .535, .185, .05, .033, .05), Z('오른볼', .675, .185, .035, .03, .04), Z('배', .52, .42, .16, .075, .12)] }
+  ];
+</script>
+<script src="ui.js"></script>
+</body>
+</html>
