@@ -69,6 +69,7 @@ function measure() {
 const TILT = 32 * Math.PI / 180, COLS = 7, CW = 136, RH = 172, LOOP = 1032, TIME = 28670;
 
 function drawAll() {
+  const told = document.querySelector('#board .sub'), words = told && told.textContent;
   measure(); const { w, h, sab, ground } = R;
   const sc = P.scene(w, h, ground, R.lift); $('back').innerHTML = P.svg(w, h, sc.back); $('front').innerHTML = P.svg(w, h, sc.front);
   // 놀이 종이: 길은 한 줄씩 번갈아 다른 색종이
@@ -80,7 +81,7 @@ function drawAll() {
   P.reseed(21);
   $('home').innerHTML = P.sticker(62, 70, [[P.pts([[9, 20], [53, 19], [54, 50], [8, 50]]), '#fbe3cf'], [P.pts([[1, 23], [30, 0], [61, 21], [58, 25], [4, 27]]), P.TEAL], [P.card(0, 46, 62, 24), P.WHITE, true]],
     { marks: P.pen('M40 36.500H23M29 30.500l-6 6 6 6', 3.4), label: '<span class="name" style="top:48px">마을로</span>' });
-  drawMega(); drawAgain(); drawTitle(); drawBoard(); drawGim(); drawCrowd(); drawLine(); if (G.at >= 0) placeRun(G.at); if (app.dataset.mode === 'end') drawCard();
+  drawMega(); drawAgain(); drawTitle(); drawBoard(words); drawGim(); drawCrowd(); drawLine(); if (G.at >= 0) placeRun(G.at); if (app.dataset.mode === 'end') drawCard();
 }
 // 찾은 리하가 설 자리 다섯
 const slot = i => { const room = R.w - R.mega - 34, step = room / 5; return { x: 12 + step * (i + .5), y: R.h - R.sab - 20, w: step * 1.35, h: Math.min(92, step * 2.3) }; };
@@ -126,6 +127,7 @@ function drawGim() {
   b.replaceChildren(img('gim')); const g = el('span', 'tag'); g.style.cssText = `left:${34}px;bottom:${R.sab + 42}px;width:${t}px;height:46px`;
   g.innerHTML = P.sticker(t, 46, [[P.card(0, 0, t, 46), P.RED, true]], { label: '<span class="name" style="font-size:22px;line-height:46px;color:#fff">흔들기</span>' }); b.append(g);
   if (app.dataset.mode !== 'summon') b.style.translate = '-30% 110%';
+  else if (G.at >= HAND) b.style.opacity = 0; else if (G.at >= 26) reach();
 }
 
 // ---------- 모여 선 리하들 (첫 화면과 끝 화면)
@@ -319,7 +321,7 @@ async function found(c) {
 
 // ---------- 마지막: 김을 흔들면 노란 리하가 달려와 앙 문다 (원본 영상 6.9~11.7초)
 // 앞의 41컷은 리하만, HAND 부터는 김 든 손까지 한 장면이다. BITE = 앙 무는 순간
-const END = RUN.length - 1, HAND = 41, BITE = 47, STOPS = [0, 10, 20, END], MUNCH = [END, END - 1, END - 2, END - 3, END - 2, END - 1];
+const END = RUN.length - 1, HAND = 41, BITE = 49, STOPS = [0, 10, 20, END], MUNCH = [END, END - 1, END - 2, END - 3, END - 2, END - 1];
 /** 영상 화면을 폰 화면에 꽉 채웠을 때의 크기와 자리 */
 const film = () => { const k = Math.max(R.w / FILM[0], R.h / FILM[1]); return { k, x: (R.w - FILM[0] * k) * .45, y: R.h - FILM[1] * k }; };
 function placeRun(j) {
@@ -331,7 +333,7 @@ function placeRun(j) {
 }
 /** 끝 화면의 사진: 김을 문 순간을 흰 테두리 사진 한 장으로 */
 function cardBox() {
-  const f = Math.min(118, R.w * .29), top = R.sat + 104, high = R.ground + 24 - f * .6 - top, w = Math.min(R.w * .78, high / 1.38), k = w / FILM[0], h = Math.min(FILM[1] * k, high);
+  const f = Math.min(118, R.w * .29), top = R.sat + 104, high = R.ground + 24 - f * .6 - top, w = Math.min(R.w * .78, high / 1.62), k = w / FILM[0], h = Math.min(FILM[1] * k, high);
   return { x: (R.w - w) / 2, y: top + (high - h) / 2, w, h, k, f };
 }
 function drawCard() {
@@ -379,8 +381,8 @@ function shake() {
 }
 /** 김 든 손을 장면 속 손이 있는 자리로 내민다 */
 function reach() {
-  const f = film(), b = $('gim'), W = 415 * f.k; clearInterval(idle); const tag = b.querySelector('.tag'); if (tag) tag.remove(); if (calm.matches) return;
-  const s = W / b.offsetWidth; b.style.transformOrigin = '0 0'; b.style.transition = 'translate .9s ease-in-out, scale .9s ease-in-out'; b.style.scale = s; b.style.translate = `${Math.min(-4, f.x + 50 * f.k) - b.offsetLeft}px ${f.y + 765 * f.k - b.offsetTop}px`;
+  const f = film(), b = $('gim'), W = 440 * f.k; clearInterval(idle); const tag = b.querySelector('.tag'); if (tag) tag.remove(); if (calm.matches) return;
+  const s = W / b.offsetWidth; b.style.transformOrigin = '0 0'; b.style.transition = 'translate .9s ease-in-out, scale .9s ease-in-out'; b.style.scale = s; b.style.translate = `${Math.min(-16, f.x + 38 * f.k) - b.offsetLeft}px ${f.y + 760 * f.k - b.offsetTop}px`;
 }
 function bite() {
   sfx.play('bite'); const f = film(), t = bubble('앙!', .2); t.style.left = Math.min(R.w - parseFloat(t.style.width) - 12, f.x + 480 * f.k) + 'px'; t.style.top = f.y + 800 * f.k + 'px'; $('air').append(t); pop(t); setTimeout(() => t.remove(), 1100);
