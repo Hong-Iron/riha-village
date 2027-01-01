@@ -1,124 +1,120 @@
-/* 말랑 볼 소리. 녹음 파일 없이 Web Audio 로 그때그때 만든다.
+/* 말랑 볼 소리. 음(전자음)을 쓰지 않고 마찰·눌림·잔 알갱이를 쌓아 만든다.
  *
- * 음역대: 살 소리(누르기·당기기·놓기)는 150~1400Hz, 버튼·녹화는 1500Hz 위. 서로 겹치지 않게 필터로 나눈다.
+ * 음역대: 살 소리(누르기·당기기·놓기)는 1400Hz 아래, 종이 소리(버튼·녹화)는 1500Hz 위에 둔다.
  * 변주: 누르기·놓기·버튼은 변주 5개를 돌려 쓰고(같은 것 연속 금지) 음높이 ±5%, 크기 ±1.5dB 를 흔든다.
  * 정적: 놓을 때는 당기는 소리를 끊고 25ms 비운 뒤 튕긴다.
  */
 (function () {
   'use strict';
-  const LOW = 1400, HIGH = 1500, GAP = .025;
-  let noiseBuf = null, noiseRate = 0;
-  function noise(c) {
-    if (noiseRate !== c.sampleRate) {
-      noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); noiseRate = c.sampleRate;
-      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    return noiseBuf;
-  }
-  const filt = (c, type, f, q = .7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-  /** 음량 곡선: 어택 a초, 릴리스 r초 */
-  function env(c, out, t, a, r, v, hold = 0) {
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a);
-    g.gain.setValueAtTime(v, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r); g.connect(out); return g;
-  }
-  /** 음 하나. f: [[시각, 높이]...] */
-  function tone(c, out, t, { type = 'sine', f, a = .004, r = .12, v = .5, hold = 0 }) {
-    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f[0][1], t);
-    for (const [dt, hz] of f.slice(1)) o.frequency.exponentialRampToValueAtTime(hz, t + dt);
-    o.connect(env(c, out, t, a, r, v, hold)); o.start(t); o.stop(t + a + hold + r + .02); return o;
-  }
-  /** 바람·종이 소리 한 조각 */
-  function puff(c, out, t, { type = 'bandpass', f, q = 1, a = .002, r = .05, v = .5, to }) {
-    const s = c.createBufferSource(); s.buffer = noise(c); s.loop = true;
-    const b = filt(c, type, f, q); if (to) { b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + a + r); }
-    s.connect(b); b.connect(env(c, out, t, a, r, v)); s.start(t, Math.random() * .8); s.stop(t + a + r + .02);
-  }
-  const low = (c, out) => { const a = filt(c, 'lowpass', LOW), b = filt(c, 'highpass', 130); a.connect(b); b.connect(out); return a; };
-  const high = (c, out) => { const a = filt(c, 'highpass', HIGH), b = filt(c, 'highpass', HIGH * .8); a.connect(b); b.connect(out); return a; };
+  const GAP = .025;
+  // ---------- 재료: 음 대신 마찰·눌림·잔 알갱이를 한 점씩 쌓아 만든다
+  const rnd = () => Math.random() * 2 - 1, uni = (a, b) => a + (b - a) * Math.random();
+  /** 울림통 하나 (2극 공명). r 초 만에 잦아든다 */
+  function mode(rate, f, r) { const p = Math.exp(-6.9 / (r * rate)), a = 2 * p * Math.cos(2 * Math.PI * f / rate), b = -p * p; let y1 = 0, y2 = 0; const g = Math.sqrt(1 - p * p) * Math.sin(2 * Math.PI * f / rate) ; return x => { const y = x * g + a * y1 + b * y2; y2 = y1; y1 = y; return y; }; }
+  function lowp(rate) { let s1 = 0, s2 = 0; return (x, f) => { const k = 1 - Math.exp(-2 * Math.PI * f / rate); s1 += k * (x - s1); s2 += k * (s1 - s2); return s2; }; }
+  function highp(rate, f) { let l = 0, l2 = 0; const k = 1 - Math.exp(-2 * Math.PI * f / rate); return x => { l += k * (x - l); const y = x - l; l2 += k * (y - l2); return y - l2; }; }
+  /** 들쭉날쭉한 힘: f Hz 로 흔들리는 0~1 */
+  function unsteady(rate, f) { let a = Math.random(), b = Math.random(), t = 0; const n = rate / f; return () => { if ((t += 1) >= n) { t = 0; a = b; b = Math.random(); } const u = t / n; return a + (b - a) * u * u * (3 - 2 * u); }; }
+  const hump = (t, a, r) => t < 0 ? 0 : t < a ? Math.sin(t / a * Math.PI / 2) ** 2 : Math.exp(-(t - a) / r);
 
-  // 각 소리: play(c, out, t, k, i)  k = 음높이 배수, i = 변주 0~4
+  /** 살이 눌리는 소리: 넓은 저음 바람 + 몸통 울림 + 살갗이 붙었다 떨어지는 잔소리 */
+  function flesh(rate, sec, { a, r, top, body, sticky, k }) {
+    const n = Math.round(rate * sec), d = new Float32Array(n), lp = lowp(rate), m = body.map(([f, t]) => mode(rate, f * k, t)), w = mode(rate, uni(780, 980) * k, .006), rough = unsteady(rate, 70);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate, e = hump(t, a, r), x = rnd();
+      let y = lp(x, top * k * (.35 + .65 * e)) * e * (.7 + .6 * rough()) * 2.2;
+      for (let j = 0; j < m.length; j++) y += m[j](x * e * e) * body[j][2];
+      const drop = Math.random() < sticky * e / rate ? uni(.3, 1) * Math.sign(rnd()) : 0;
+      d[i] = y + w(drop) * 5;
+    }
+    return d;
+  }
+  /** 종이: 크고 작은 구김이 불규칙하게 튄다 */
+  function rustle(rate, sec, { rate0, shape, f, k }) {
+    const n = Math.round(rate * sec), d = new Float32Array(n), hp = highp(rate, 1500), ms = [1, 1.37, 1.83, 2.4].map(q => mode(rate, Math.min(f * q * k, rate * .42), uni(.0015, .004)));
+    for (let i = 0; i < n; i++) { const e = shape(i / rate); let x = 0; if (Math.random() < rate0 * e / rate) x = Math.sign(rnd()) * Math.min(1, .08 / Math.pow(Math.random() + .02, .8)) * e; x += rnd() * .012 * e; let y = 0; for (const q of ms) y += q(x); d[i] = hp(y); }
+    return d;
+  }
+  /** 두드림: 짧은 잡음 한 번이 여러 울림을 깨운다 */
+  function knock(rate, sec, { modes, hit, k, at = [[0, 1]], hp }) {
+    const n = Math.round(rate * sec), d = new Float32Array(n), m = modes.map(([f, t]) => mode(rate, f * k, t)), h = hp ? highp(rate, hp) : x => x;
+    for (let i = 0; i < n; i++) { const t = i / rate; let x = 0; for (const [t0, v] of at) if (t >= t0 && t < t0 + hit * 6) x += rnd() * v * Math.exp(-(t - t0) / hit); let y = x * .12; for (let j = 0; j < m.length; j++) y += m[j](x) * modes[j][2]; d[i] = h(y); }
+    return d;
+  }
+  /** 작은 물방울·젤리: 공기 방울 하나하나가 울리며 작아진다 (방울이 작을수록 높고 빨리 사라진다) */
+  function bubbles(rate, sec, { n, from, to, lo, hi, k, rise = .6 }) {
+    const d = new Float32Array(Math.round(rate * sec));
+    for (let b = 0; b < n; b++) {
+      const f = lo * Math.pow(hi / lo, Math.random() ** 1.6) * k, t0 = uni(from, to), damp = .13 * f / 3 + .0072 * Math.pow(f, 1.5) / 6, v = uni(.25, 1) * Math.pow(lo * k / f, .5); let ph = 0;
+      for (let i = Math.round(t0 * rate), t = 0; i < d.length && t < .16; i++, t += 1 / rate) { ph += 2 * Math.PI * f * (1 + rise * damp * .02 * t * 50) / rate; d[i] += Math.sin(ph) * Math.exp(-damp * t) * Math.min(1, t / .0015) * v; }
+    }
+    return d;
+  }
+  /** 고무·장갑이 붙었다 미끄러지는 마찰. 간격이 계속 흔들려 한 음으로 들리지 않는다 */
+  function rubber(rate, n, { f, rough, top }) {
+    const d = new Float32Array(n), m = [[f * 1.9, .006], [f * 3.1, .004], [f * 4.3, .003]].map(x => mode(rate, ...x)), grip = unsteady(rate, 5), u = unsteady(rate, 40), lp = lowp(rate); let next = 0;
+    for (let i = 0; i < n; i++) { const g = grip(), e = Math.max(0, g - .25) / .75; let x = rnd() * .03 * (.3 + e); if (i >= next) { x += uni(.5, 1) * e; next = i + rate / (f * (.8 + .5 * g)) * (1 + rough * rnd()); } d[i] = lp(m[0](x) + .8 * m[1](x) + .5 * m[2](x), top) * (.6 + .6 * u()); }
+    return d;
+  }
+  /** 스펀지가 숨을 내쉬고 들이쉬는 바람 */
+  function breath(rate, sec, { a, r, top, k }) { const n = Math.round(rate * sec), d = new Float32Array(n), lp = lowp(rate), hp = highp(rate, 260), u = unsteady(rate, 55); for (let i = 0; i < n; i++) { const e = hump(i / rate, a, r); d[i] = hp(lp(rnd(), top * k * (.4 + .6 * e))) * e * (.75 + .5 * u()); } return d; }
+
+  /** 여러 소리를 시간차로 겹친다 */
+  function mix(rate, sec, list) { const d = new Float32Array(Math.round(rate * sec)); for (const [src, at, v] of list) { const o = Math.round(at * rate); for (let i = 0; i < src.length && i + o < d.length; i++) d[i + o] += src[i] * v; } return d; }
+  /** 계속 이어지는 결. 끝과 처음을 겹쳐 이음매를 없앤다 */
+  function loop(rate, sec, fn) { const n = Math.round(rate * sec), f = Math.round(rate * .15), s = fn(n + f), d = new Float32Array(n); for (let i = 0; i < n; i++) { const u = i / f; d[i] = i < f ? s[i] * Math.sqrt(u) + s[n + i] * Math.sqrt(1 - u) : s[i]; } return d; }
+
+  // 한 번 만든 소리는 변주 5개로 저장해 두고 돌려 쓴다
+  const store = new Map(), LOUD = { p: .2, s: .12, r: .2, b: .07, c: .08 };   // 종류별 크기 (가장 센 50ms 의 평균)
+  /** 변주마다 크기가 들쭉날쭉하지 않게 맞춘다 */
+  function level(d, rate, want) { const w = Math.round(rate * .05); let top = 0, pk = 0; for (let s = 0; s < d.length; s += w >> 1) { let e = 0; for (let i = s; i < Math.min(d.length, s + w); i++) { e += d[i] * d[i]; pk = Math.max(pk, Math.abs(d[i])); } top = Math.max(top, Math.sqrt(e / w)); } const g = Math.min(want / (top || 1), .85 / (pk || 1)); for (let i = 0; i < d.length; i++) d[i] *= g; }
+  function buffer(c, key, make, i) {
+    const id = key + i + '@' + c.sampleRate; let b = store.get(id);
+    if (!b) { const d = make(c.sampleRate, i), n = d.length, end = Math.round(c.sampleRate * .008); level(d, c.sampleRate, LOUD[key[0]]); if (key[0] !== 's') for (let j = 0; j < end; j++) d[n - 1 - j] *= j / end; b = c.createBuffer(1, n, c.sampleRate); b.copyToChannel(d, 0); store.set(id, b); }
+    return b;
+  }
+  /** 작은 방에서 난 것처럼 벽에 부딪힌 소리를 조금 섞는다 */
+  function room(c, out) { const g = c.createGain(); g.connect(out); for (const [dt, v, f] of [[.0071, .2, 3200], [.0127, .14, 2400], [.0213, .09, 1700]]) { const d = c.createDelay(.05), a = c.createGain(), b = c.createBiquadFilter(); d.delayTime.value = dt; a.gain.value = v; b.type = 'lowpass'; b.frequency.value = f; g.connect(d); d.connect(b); b.connect(a); a.connect(out); } return g; }
+  const shot = (name, say, key, make) => ({ name, say, key, gain: 1, play(c, out, t, k, i) { const s = c.createBufferSource(); s.buffer = buffer(c, key, make, i); s.playbackRate.value = k; s.connect(room(c, out)); s.start(t); } });
+  const V = [1, 1.07, .94, 1.12, .9];
+
+  /* 비슷한 게임·말랑이에서 배운 것
+   *  떡   : 누르면 먹먹한 '툭', 늘이면 고무 마찰, 놓으면 재빨리 돌아온다 (SquishyGame 의 모찌)
+   *  폭신이: 누르면 바람이 빠지고 놓으면 천천히 부푼다 (SquishyGame 의 폼)
+   *  젤리  : 작은 방울이 꿀럭, 놓으면 출렁 (Slime Rancher 처럼 귀엽게, 질척이지 않게)
+   *  늘이는 소리는 장갑·풍선·가죽에 젖은 천을 조금 섞는 방식 (영화 Tightly Wound 폴리) */
   const PRESS = [
-    { name: '찹쌀떡', say: '폭, 눌리는 떡', gain: 0.88, play(c, out, t, k, i) {
-      const o = low(c, out), f = [330, 350, 312, 368, 340][i] * k;
-      tone(c, o, t, { f: [[0, f], [.1, f * .55]], a: .008, r: .15, v: .6 });
-      tone(c, o, t, { type: 'triangle', f: [[0, f * 2], [.07, f * 1.1]], a: .004, r: .07, v: .18 });
-      puff(c, o, t, { type: 'lowpass', f: 800, r: .05 + i * .006, v: .25 }); } },
-    { name: '뽁 공기방울', say: '작고 동그란 뽁', gain: 1.20, play(c, out, t, k, i) {
-      const o = low(c, out), f = [300, 330, 280, 350, 315][i] * k;
-      tone(c, o, t, { f: [[0, f], [.055, f * 2.5]], a: .003, r: .075, v: .65 });
-      puff(c, o, t, { f: 900, q: 2, r: .012, v: .25 }); } },
-    { name: '젤리', say: '꿀렁, 물기 있게', gain: 0.86, play(c, out, t, k, i) {
-      const o = low(c, out), f = [420, 390, 450, 405, 435][i] * k;
-      tone(c, o, t, { f: [[0, f], [.05, f * .6], [.11, f * .95], [.18, f * .5]], a: .006, r: .22, v: .55 });
-      tone(c, o, t + .012, { f: [[0, f * 1.5], [.06, f * 2.3]], a: .004, r: .06, v: .2 }); } },
-    { name: '고무 오리', say: '뽀옥, 살짝 삑', gain: 1.22, play(c, out, t, k, i) {
-      const o = low(c, out), b = filt(c, 'bandpass', 820, 1.6), f = [470, 510, 450, 530, 490][i] * k; b.connect(o);
-      tone(c, b, t, { type: 'sawtooth', f: [[0, f * .8], [.03, f * 1.15], [.13, f * .85]], a: .012, r: .11, v: .7, hold: .02 });
-      puff(c, o, t, { f: 1100, q: 1, a: .01, r: .08, v: .12 }); } }
+    shot('떡 말랑이', '먹먹하게 툭, 쫀득', 'p0', (r, i) => mix(r, .24, [[flesh(r, .22, { a: .01, r: .028 + i * .002, top: 700, body: [[225, .04, 1.1], [410, .022, .7]], sticky: 120, k: V[i] }), 0, 1], [rubber(r, Math.round(r * .07), { f: 190 * V[i], rough: .35, top: 900 }), .02, .25]])),
+    shot('폭신 말랑이', '푸욱, 바람이 빠져요', 'p1', (r, i) => mix(r, .34, [[breath(r, .32, { a: .035, r: .055 + i * .004, top: 1250, k: V[i] }), 0, 1], [flesh(r, .2, { a: .012, r: .03, top: 480, body: [[240, .035, .8]], sticky: 30, k: V[i] }), 0, .35]])),
+    shot('젤리 말랑이', '꿀럭, 작은 방울', 'p2', (r, i) => mix(r, .28, [[bubbles(r, .26, { n: 7 + i, from: .004, to: .075, lo: 330, hi: 1050, k: V[i] }), 0, .5], [flesh(r, .2, { a: .012, r: .03, top: 650, body: [[230, .04, 1]], sticky: 350, k: V[i] }), 0, .7]]))
   ];
   const RELEASE = [
-    { name: '뽀잉', say: '용수철처럼 통통', gain: 0.76, play(c, out, t, k, i) {
-      const o = low(c, out), f = [300, 285, 318, 332, 292][i] * k;
-      const x = tone(c, o, t, { type: 'triangle', f: [[0, f * 1.5], [.5, f * .8]], a: .004, r: .5, v: .6 });
-      const l = c.createOscillator(), g = c.createGain(); l.frequency.setValueAtTime(15 + i * .6, t); l.frequency.linearRampToValueAtTime(9, t + .5);
-      g.gain.setValueAtTime(f * .5, t); g.gain.exponentialRampToValueAtTime(3, t + .5); l.connect(g); g.connect(x.frequency); l.start(t); l.stop(t + .55); } },
-    { name: '챱', say: '볼이 착 돌아와요', gain: 1.13, play(c, out, t, k, i) {
-      const o = low(c, out), f = [250, 265, 238, 275, 245][i] * k;
-      puff(c, o, t, { f: 950 * k, q: .8, a: .001, r: .055 + i * .004, v: 1 }); tone(c, o, t, { f: [[0, f * 1.7], [.05, f]], a: .002, r: .13, v: .55 });
-      tone(c, o, t + .1, { f: [[0, f * 1.2], [.07, f * .8]], a: .01, r: .09, v: .16 }); } },
-    { name: '푸딩 출렁', say: '출렁, 출렁, 출', gain: 0.98, play(c, out, t, k, i) {
-      const o = low(c, out), f = [310, 295, 328, 340, 302][i] * k;
-      [[0, 1, .6], [.12, .84, .36], [.23, .74, .2], [.33, .68, .1]].forEach(([d, m, v]) => tone(c, o, t + d, { f: [[0, f * m * 1.5], [.05, f * m * .8], [.1, f * m]], a: .01, r: .11, v })); } },
-    { name: '뿅', say: '가볍게 튀어 올라요', gain: 1.08, play(c, out, t, k, i) {
-      const o = low(c, out), f = [330, 350, 312, 365, 338][i] * k;
-      tone(c, o, t, { f: [[0, f], [.13, f * 3.2]], a: .004, r: .14, v: .55 }); tone(c, o, t + .1, { f: [[0, f * 2.4], [.06, f * 2.9]], a: .004, r: .09, v: .2 }); } }
+    shot('떡 말랑이', '착, 금세 제자리로', 'r0', (r, i) => mix(r, .3, [[knock(r, .12, { modes: [[270, .035, 1], [520, .02, .9], [880, .011, .5]], hit: .003, k: V[i] }), 0, .8], [flesh(r, .2, { a: .006, r: .026, top: 850, body: [[300, .03, .8]], sticky: 260, k: V[i] }), .003, .8], [flesh(r, .16, { a: .012, r: .026, top: 600, body: [[250, .035, .8]], sticky: 40, k: V[i] }), .09, .22]])),
+    shot('폭신 말랑이', '스르르 부풀어요', 'r1', (r, i) => mix(r, .62, [[breath(r, .6, { a: .16 + i * .01, r: .12, top: 1050, k: V[i] }), 0, 1], [flesh(r, .16, { a: .01, r: .02, top: 600, body: [[260, .03, .7]], sticky: 40, k: V[i] }), 0, .3]])),
+    shot('젤리 말랑이', '출렁출렁 잦아들어요', 'r2', (r, i) => mix(r, .58, [0, .1, .195, .285].flatMap((t, j) => [[bubbles(r, .2, { n: 5 - j, from: 0, to: .05, lo: 360 - j * 25, hi: 900 - j * 90, k: V[i] }), t, [.5, .3, .17, .09][j]], [flesh(r, .18, { a: .018, r: .028, top: 800 - j * 80, body: [[250 - j * 10, .045, .9], [420 - j * 15, .025, .7]], sticky: 120, k: V[i] }), t, [.9, .5, .28, .15][j]]])))
   ];
   const BUTTON = [
-    { name: '종이 톡', say: '두꺼운 종이를 톡', gain: 1.44, play(c, out, t, k, i) {
-      const o = high(c, out); puff(c, o, t, { f: [2600, 2900, 2400, 3100, 2700][i] * k, q: 1.4, a: .001, r: .028, v: 1 }); puff(c, o, t + .004, { type: 'highpass', f: 5000, r: .012, v: .25 }); } },
-    { name: '바스락', say: '색종이를 집는 소리', gain: 1.53, play(c, out, t, k, i) {
-      const o = high(c, out); [0, .018, .03, .055, .07, .096].forEach((d, j) => puff(c, o, t + d * (1 + i * .06), { f: (3000 + ((j * 1700 + i * 900) % 3200)) * k, q: 2.2, a: .002, r: .016 + (j % 3) * .008, v: .9 - j * .11 })); } },
-    { name: '나무 블록', say: '똑, 작은 나무', gain: 0.53, play(c, out, t, k, i) {
-      const o = high(c, out), f = [1850, 1950, 1780, 2030, 1900][i] * k; tone(c, o, t, { f: [[0, f]], a: .001, r: .05, v: .5 }); tone(c, o, t, { f: [[0, f * 1.52]], a: .001, r: .028, v: .3 }); puff(c, o, t, { f: 3500, r: .008, v: .4 }); } },
-    { name: '실로폰', say: '딩, 맑은 한 음', gain: 0.35, play(c, out, t, k, i) {
-      const o = high(c, out), f = [2093, 2349, 2093, 2637, 2349][i] * (1 + (k - 1) * .1); tone(c, o, t, { f: [[0, f]], a: .002, r: .26, v: .4 }); tone(c, o, t, { f: [[0, f * 2.76]], a: .001, r: .07, v: .12 }); } },
-    { name: '똑딱 단추', say: '똑 누르고 딱 떼고', gain: 0.79, play(c, out, t, k, i) {
-      const o = high(c, out), f = [2300, 2420, 2200, 2540, 2360][i] * k; [[0, 1, 1], [.055, 1.35, .6]].forEach(([d, m, v]) => { tone(c, o, t + d, { f: [[0, f * m], [.02, f * m * .8]], a: .001, r: .022, v: .5 * v }); puff(c, o, t + d, { f: 4200, q: 1.5, r: .008, v: .5 * v }); }); } },
-    { name: '이슬방울', say: '또옥, 작게 맺혀요', gain: 0.46, play(c, out, t, k, i) {
-      const o = high(c, out), f = [1700, 1800, 1640, 1900, 1750][i] * k; tone(c, o, t, { f: [[0, f], [.05, f * 1.9]], a: .003, r: .07, v: .5 }); } }
+    shot('두꺼운 종이 톡', '손톱으로 톡', 'b0', (r, i) => knock(r, .09, { modes: [[1720, .011, 1], [2480, .008, .8], [3650, .005, .6]], hit: .0012, k: V[i], hp: 1300 })),
+    shot('색종이 집기', '사락, 집어 드는 소리', 'b1', (r, i) => rustle(r, .17, { rate0: 2600, f: 2500, k: V[i], shape: t => hump(t, .018, .035) + .55 * hump(t - .07, .01, .022) })),
+    shot('뽁뽁이', '톡 터지는 작은 비닐', 'b2', (r, i) => mix(r, .12, [[knock(r, .06, { modes: [[1680, .007, 1], [2250, .006, 1], [3300, .004, .5]], hit: .0005, k: V[i], hp: 1300 }), .012, 1], [rustle(r, .08, { rate0: 1500, f: 3200, k: V[i], shape: t => .5 * hump(t, .01, .018) }), 0, .35]]))
   ];
-  // 녹화: i = 0 시작, 1 그만
+  // 녹화: 변주 0 = 시작, 1 = 그만
   const REC = [
-    { name: '딩동', say: '위로 시작, 아래로 끝', gain: 0.36, play(c, out, t, k, i) {
-      const o = high(c, out); (i ? [2093, 1568] : [1568, 2093]).forEach((f, j) => { tone(c, o, t + j * .12, { f: [[0, f]], a: .003, r: .24, v: .45 }); tone(c, o, t + j * .12, { f: [[0, f * 3]], a: .002, r: .06, v: .08 }); }); } },
-    { name: '찰칵', say: '카메라 셔터', gain: 1.73, play(c, out, t, k, i) {
-      const o = high(c, out); (i ? [[0, 2200, .8], [.05, 3600, 1]] : [[0, 3600, 1], [.07, 2200, .8]]).forEach(([d, f, v]) => { puff(c, o, t + d, { f, q: 1.6, a: .001, r: .022, v }); puff(c, o, t + d + .006, { type: 'highpass', f: 6000, r: .01, v: v * .4 }); }); } },
-    { name: '휘파람', say: '휘익, 부르는 소리', gain: 0.18, play(c, out, t, k, i) {
-      const o = high(c, out), f = i ? [[0, 2500], [.2, 1650]] : [[0, 1650], [.2, 2500]]; tone(c, o, t, { f, a: .03, r: .12, hold: .09, v: .45 }); puff(c, o, t, { f: f[0][1], to: f[1][1], q: 9, a: .03, r: .2, v: .35 }); } },
-    { name: '가위 싹둑', say: '색종이를 오려요', gain: 0.98, play(c, out, t, k, i) {
-      const o = high(c, out); const snip = (d, v) => { puff(c, o, t + d, { f: 3200, to: 6200, q: 2.4, a: .03, r: .07, v: .8 * v }); puff(c, o, t + d + .085, { f: 4600, q: 3, a: .001, r: .025, v }); tone(c, o, t + d + .085, { f: [[0, 5200]], a: .001, r: .05, v: .1 * v }); };
-      snip(0, 1); if (i) snip(.16, .8); } }
+    shot('카메라 셔터', '찰칵, 그만은 철컥', 'c0', (r, i) => knock(r, .22, { modes: [[1950, .012, 1], [3100, .009, .9], [4700, .006, .7]], hit: .002, k: i ? .9 : 1, at: i ? [[0, .7], [.018, .4], [.085, 1]] : [[0, 1], [.012, .5], [.062, .7], [.074, .35]], hp: 1300 })),
+    shot('가위로 오리기', '사각, 그만은 사각사각', 'c1', (r, i) => { const snip = () => mix(r, .2, [[rustle(r, .16, { rate0: 5200, f: 3000, k: 1, shape: t => t < .1 ? .25 + t * 7 : hump(t - .1, .002, .012) }), 0, 1], [knock(r, .06, { modes: [[3900, .012, 1], [5600, .008, .8]], hit: .001, k: 1, hp: 1500 }), .102, .5]]); return mix(r, .44, i ? [[snip(), 0, 1], [snip(), .19, .85]] : [[snip(), 0, 1]]); })
   ];
 
-  // 당기기: 손을 움직이는 동안만 난다. make(c, out) → { move(세기 0~1, t), stop(t) }
-  const swell = (g, v, t) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, .018); g.gain.setTargetAtTime(0, t + .1, .07); };
+  // 당기기: 손이 움직이는 동안만 난다. make(c, out) → { move(세기 0~1, t), stop(t) }
+  const swell = (g, v, t) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, .025); g.gain.setTargetAtTime(0, t + .09, .06); };
+  const pull = (name, say, key, make) => ({ name, say, key, gain: 1, make(c, out) {
+    const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = buffer(c, key, make, 0); s.loop = true; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0;
+    s.connect(f); f.connect(g); g.connect(room(c, out)); s.start(c.currentTime, Math.random() * s.buffer.duration);
+    return { move(a, t) { s.playbackRate.setTargetAtTime(.88 + .32 * a, t, .05); f.frequency.setTargetAtTime(550 + 750 * a, t, .04); swell(g, .45 + .55 * a, t); }, stop(t) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .006); s.stop(t + .08); } };
+  } });
   const PULL = [
-    { name: '쭈욱 고무줄', say: '멀리 갈수록 높아져요', gain: 0.42, make(c, out) {
-      const o = low(c, out), g = c.createGain(), x = c.createOscillator(), y = c.createOscillator(), m = c.createGain(); g.gain.value = 0; g.connect(o);
-      x.type = 'triangle'; y.frequency.value = 23; m.gain.value = 7; y.connect(m); m.connect(x.frequency); x.connect(g); x.frequency.value = 190; x.start(); y.start();
-      return { move(a, t) { x.frequency.setTargetAtTime(190 + 330 * a, t, .03); swell(g, .22 + .28 * a, t); }, stop(t) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .006); x.stop(t + .08); y.stop(t + .08); } }; } },
-    { name: '뽀드득', say: '풍선을 문지르는 느낌', gain: 1.88, make(c, out) {
-      const o = low(c, out); let last = -1, n = 0;
-      return { move(a, t) { if (t - last < .03 + .02 * Math.random()) return; last = t; n++; const f = (360 + 420 * a) * (1 + (n % 3) * .05);
-        const b = filt(c, 'bandpass', f * 1.3, 3), b2 = filt(c, 'lowpass', 1100); b.connect(b2); b2.connect(o); tone(c, b, t, { type: 'sawtooth', f: [[0, f], [.03, f * 1.12]], a: .003, r: .034, v: .5 + .4 * a }); }, stop() {} }; } },
-    { name: '찰떡 늘이기', say: '쩌억, 숨소리처럼', gain: 0.74, make(c, out) {
-      const o = low(c, out), g = c.createGain(), s = c.createBufferSource(), b = filt(c, 'bandpass', 320, 5), b2 = filt(c, 'bandpass', 700, 4); g.gain.value = 0; g.connect(o);
-      s.buffer = noise(c); s.loop = true; s.connect(b); s.connect(b2); b.connect(g); b2.connect(g); s.start();
-      return { move(a, t) { b.frequency.setTargetAtTime(300 + 380 * a, t, .03); b2.frequency.setTargetAtTime(650 + 550 * a, t, .03); swell(g, .7 + .9 * a, t); }, stop(t) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .006); s.stop(t + .08); } }; } },
-    { name: '도레미 계단', say: '당길수록 한 음씩', gain: 0.67, make(c, out) {
-      const o = low(c, out), N = [262, 294, 330, 392, 440, 523, 587]; let step = -1;
-      return { move(a, t) { const s = Math.min(N.length - 1, Math.floor(a * N.length)); if (s === step) return; step = s;
-        tone(c, o, t, { f: [[0, N[s]]], a: .006, r: .16, v: .5 }); tone(c, o, t, { type: 'triangle', f: [[0, N[s] * 2]], a: .003, r: .05, v: .14 }); }, stop() {} }; } }
+    pull('떡 말랑이', '뿌드드, 멀수록 팽팽하게', 's0', r => loop(r, 2.6, n => { const a = rubber(r, n, { f: 150, rough: .3, top: 950 }), b = rubber(r, n, { f: 92, rough: .45, top: 700 }), d = new Float32Array(n), lp = lowp(r), u = unsteady(r, 18); for (let i = 0; i < n; i++) d[i] = a[i] + .7 * b[i] + lp(rnd(), 520) * .05 * (.4 + u()); return d; })),
+    pull('폭신 말랑이', '스윽, 부드러운 천', 's1', r => loop(r, 2.2, n => { const d = new Float32Array(n), m = [[310, .008], [620, .005], [1040, .004]].map(x => mode(r, ...x)), u = unsteady(r, 34), w = unsteady(r, 7), lp = lowp(r); for (let i = 0; i < n; i++) { const e = (.25 + .75 * u()) * (.5 + .5 * w()), x = rnd() * e; d[i] = lp(x, 700) * 1.1 + m[0](x) + m[1](x) * .7 + m[2](x) * .35; } return d; })),
+    pull('젤리 말랑이', '쭈우욱, 살짝 꿀럭', 's2', r => loop(r, 2.4, n => { const d = new Float32Array(n), b = bubbles(r, n / r, { n: Math.round(n / r * 26), from: 0, to: n / r - .05, lo: 340, hi: 1100, k: 1 }), a = rubber(r, n, { f: 120, rough: .5, top: 800 }); for (let i = 0; i < n; i++) d[i] = b[i] * .1 + a[i] * .6; return d; }))
   ];
   const KINDS = {
     press: { title: '누르기', list: PRESS }, pull: { title: '당기기', list: PULL }, release: { title: '놓기', list: RELEASE },
@@ -143,6 +139,7 @@
     /** 한 번 나는 소리. force = 놓기의 세기 0~1, variant = 녹화 0 시작 / 1 그만 */
     play(kind, { n = this.pick[kind], variant, force = 1, delay = 0 } = {}) {
       const c = this.wake(); if (!c) return;
+      const now = performance.now(), before = (this.at = this.at || {})[kind]; if (before && now - before < 60) return; this.at[kind] = now;   // 겹쳐서 커지지 않게
       let i = variant;
       if (i === undefined) { do i = Math.floor(Math.random() * 5); while (i === this.last[kind]); this.last[kind] = i; }
       const s = KINDS[kind].list[n], k = 1 + (Math.random() * 2 - 1) * .05, db = (Math.random() * 2 - 1) * 1.5;

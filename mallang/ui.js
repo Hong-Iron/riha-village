@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), P = window.Paper;
 const fromSounds = new URLSearchParams(location.search).has('sound');   // 소리 고르는 화면에서 왔으면 그리로 돌아간다
 const HOME = fromSounds ? 'sounds.html' : '../';                       // 리하 마을 허브 주소. 이어지면 여기에 적는다.
-const HINT = { '볼': '볼을 꾸욱 눌러요', '배': '배를 꾸욱 눌러요', '전신': '볼도 배도 당겨요' };
+const HINT = { '볼·배': '볼도 배도 당겨요', '전신': '팔도 다리도 당겨요' };
 const app = $('app'), query = new URLSearchParams(location.search);
 
 // 사진이 안 뜰 때 빈 화면 대신 이유를 보여 준다
@@ -33,36 +33,26 @@ function drawAsk() {
   function shape(c) { return `<polygon points="${pts()}" fill="${c}"/>`; }
 }
 
-// ---------- 사진에 흰 스티커 테두리와 그림자를 한 번만 입힌다 (당기면 테두리도 같이 늘어난다)
-function diecut(img, s, fit) {
-  const arch = (PLACE[s.id] || {}).arch;
-  if (arch) {
-    const c = document.createElement('canvas'), x = c.getContext('2d'), [a, b, d] = arch; c.width = s.w; c.height = s.h;
-    x.moveTo(0, s.h); x.lineTo(0, s.h * d); x.lineTo(a * s.w, s.h * d); x.quadraticCurveTo((a + b) / 2 * s.w, -s.h * d, b * s.w, s.h * d);
-    x.lineTo(s.w, s.h * d); x.lineTo(s.w, s.h); x.clip(); x.drawImage(img, 0, 0, s.w, s.h); img = c;
-  }
-  const k = s.w / fit, edge = 6 * k, pad = Math.ceil(12 * k), W = s.w + pad * 2, H = s.h + pad * 2;
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  const white = mk(), w = white.getContext('2d');
-  for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * Math.PI; w.drawImage(img, pad + edge * Math.cos(a), pad + edge * Math.sin(a), s.w, s.h); }
-  w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, W, H);
-  const out = mk(), o = out.getContext('2d');
-  o.shadowColor = 'rgba(59,42,30,.34)'; o.shadowBlur = 4 * k; o.shadowOffsetY = 3 * k;
-  o.drawImage(white, 0, 0); o.shadowColor = 'transparent';
-  o.drawImage(white, 0, 0); o.drawImage(img, pad, pad, s.w, s.h);
-  white.width = 0;
-  return { image: out, w: W, h: H, pad, zones: s.zones.map(z => ({ name: z.name, x: (z.x * s.w + pad) / W, y: (z.y * s.h + pad) / H, rx: z.rx * s.w / W, ry: z.ry * s.h / H, grip: z.grip * s.w / W })) };
+// ---------- 사진을 화면에 필요한 크기로 줄이고 둘레에 빈 자리를 둔다 (흰 테두리는 engine.js 가 늘어난 모양을 따라 그린다)
+function trim(img, full, fit) {
+  const q = Math.min(1, fit * Math.min(2, devicePixelRatio || 1) * 1.15 / full.w), w = Math.round(full.w * q), h = Math.round(full.h * q), pad = Math.ceil(w * .04), W = w + pad * 2, H = h + pad * 2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, pad, pad, w, h);
+  const at = (px, py) => [(px * w + pad) / W, (py * h + pad) / H];
+  return { image: c, w: W, h: H, pad, src: w, zones: full.zones.map(z => {
+    if (z.path) return { name: z.name, r: z.r * w / W, path: z.path.map(p => at(...p)), cut: (z.cut || []).map(p => at(...p)) };
+    const [x, y] = at(z.x, z.y); return { name: z.name, x, y, rx: z.rx * w / W, ry: z.ry * h / H, grip: z.grip * w / W };
+  }) };
 }
 
 // ---------- 자리 잡기: top = 위쪽 글자가 끝나는 곳, ground = 앞쪽 땅이 시작되는 곳
-const PLACE = {   // 상반신은 아래가 잘린 사진이라 땅 뒤에 꽂는다. wide = 화면 폭의 몇 배까지 키울지, cx = 화면 가운데에 둘 위치
-  // arch = 위가 평평하게 잘린 머리를 둥글게 다듬는 곡선 [왼쪽, 오른쪽, 깊이]
-  cheek1: { bust: true, wide: 1.2, cx: .555, arch: [.30, .90, .05] }, cheek2: { bust: true, wide: 1.46, cx: .465 }, cheek3: { bust: true, wide: 1.2, cx: .44, arch: [.22, .74, .045] }
+const PLACE = {   // 볼·배 모드: crop = 땅 위로 보일 만큼 (1 = 전부). 그 아래는 앞쪽 땅에 가려져 얼굴과 배가 크게 나온다. wide = 화면 폭의 몇 배까지 키울지, cx = 가운데에 둘 위치
+  padding1: { crop: .76 }, belly1: { crop: .76 }, belly2: { crop: .69 }, belly3: { crop: .76 }, body1: { crop: .60, wide: 1.1 }, body2: { crop: .64 }, hanbok1: { crop: .82 }
 };
 const room = () => { const h = app.clientHeight; return { w: app.clientWidth, h, top: $('top').offsetTop + Math.max(82, $('title').offsetHeight - 2), ground: $('nav').offsetTop - 18 }; };
 function spot(s) {
-  const r = room(), p = PLACE[s.id] || {}, A = s.h / s.w, foot = p.bust ? r.ground + 16 : r.ground + 2;
-  const fit = Math.min(r.w * (p.wide || .9), (foot - r.top - 6) / A);
+  const r = room(), near = s.group === '볼·배', p = near ? PLACE[s.id] : {}, A = s.h / s.w * (p.crop || 1), foot = near ? r.ground + 16 : r.ground - 12;
+  const fit = Math.min(r.w * (p.wide || (near ? 1 : .9)), (foot - r.top - 6) / A);
   return { fit, x: r.w / 2 - fit * (p.cx || .5), y: foot - fit * A };
 }
 
@@ -95,14 +85,14 @@ function drawRec(on) {
   $('timer').innerHTML = P.svg(158, 48, [6, 0].map(y => `<g transform="translate(0 ${y})"><polygon points="${(P.reseed(43), P.card(0, 0, 158, 48))}" fill="${y ? P.THICK : P.WHITE}" stroke="${y ? P.THICK : P.WHITE}" stroke-width="10" stroke-linejoin="round"/></g>`).join('') + P.piece((P.reseed(43), P.card(0, 0, 158, 48)), P.RED, true))
     + '<span class="t"><span>녹화 중</span><span class="s">0:00</span></span>';
 }
-// 볼·배·전신 아래 점 세 개씩, 지금 사진은 귤
+// 모드마다 사진 수만큼 점, 지금 사진은 귤
 function drawWhere() {
-  const w = Math.max(188, Math.min(260, app.clientWidth - 24 - 104 - 28)), c = w / 3, g = groups.indexOf(STAGES[now].group);
+  const w = Math.max(188, Math.min(260, app.clientWidth - 24 - 104 - 28)), c = w / groups.length, g = groups.indexOf(STAGES[now].group);
   P.reseed(51);
   const bg = P.card(0, 0, w, 52), lit = P.card(c * g + 4, 4, c - 8, 44, 3);
   let dots = '';
   groups.forEach((name, i) => STAGES.filter(s => s.group === name).forEach((s, j, all) => {
-    const x = c * (i + .5) + (j - (all.length - 1) / 2) * 15, y = 38;
+    const x = c * (i + .5) + (j - (all.length - 1) / 2) * Math.min(15, (c - 24) / (all.length - 1)), y = 38;
     dots += s === STAGES[now] ? P.piece(P.cut(x, y + .5, 6.5, 6, 11, .03), '#f58a1f') + `<polygon points="${P.pts([[x, y - 5], [x + 3, y - 9], [x + 8, y - 9], [x + 5, y - 5]])}" fill="#4f9a48"/>`
       : P.piece(P.cut(x, y, 3.6, 3.6, 8, .04), DOT);
   }));
@@ -111,7 +101,9 @@ function drawWhere() {
   $('where').innerHTML = P.svg(w, 52, `<g style="filter:drop-shadow(0 2px 1px rgba(59,42,30,.26))">${base(P.THICK, 6)}</g>${base(P.WHITE, 0)}${P.piece(bg, P.WHITE, true)}${P.piece(lit, P.BUTTER)}${dots}`) + '<div class="row"></div>';
   groups.forEach((name, i) => {
     const b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', i === g);
-    b.onclick = () => show(STAGES.findIndex(s => s.group === name)); $('where').lastChild.append(b);
+    // 보던 사진 그대로 모드만 바꾼다
+    b.onclick = () => { const all = STAGES.filter(s => s.group === name); show(STAGES.indexOf(all.find(s => s.id === STAGES[now].id) || all[0])); }; $('where').lastChild.append(b);
+    $('where').lastChild.append(b);
   });
 }
 // 제목을 먼저 넣어야 사진 자리를 잴 수 있다
@@ -125,20 +117,35 @@ let now = 0, turn = 0, engine;
 function readImage(src, name) {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('사진을 읽지 못했어요: ' + name)); i.src = src; });
 }
+// 오려 둔 사진. 넘길 때마다 새로 오리면 그 순간 화면과 녹화가 멈춘다
+const ready = new Map(), key = s => s.group + s.id + '@' + Math.round(spot(s).fit);
+async function prepare(s) { const k = key(s), c = trim(await readImage(s.src, s.id), s, spot(s).fit); ready.set(k, c); return c; }
+let idle = 0;
+function prepareRest() {
+  clearTimeout(idle);
+  idle = setTimeout(async () => {
+    if (engine.grabs.size || app.dataset.mode === 'rec') return prepareRest();   // 만지거나 녹화하는 동안은 쉰다
+    const order = STAGES.map((_, j) => STAGES[(now + j) % STAGES.length]), next = order.map(t => ({ ...PHOTOS[t.id], ...t })).find(s => !ready.has(key(s)));
+    for (const k of [...ready.keys()]) if (!STAGES.some(t => k === key({ ...PHOTOS[t.id], ...t }))) ready.delete(k);   // 화면 크기가 바뀌어 못 쓰는 것
+    if (next) { try { await prepare(next); } catch (_) { return; } prepareRest(); }
+  }, 120);
+}
 async function show(i) {
   now = (i + STAGES.length) % STAGES.length;
   const mine = ++turn, st = STAGES[now], s = { ...PHOTOS[st.id], ...st }, same = STAGES.filter(t => t.group === st.group);
   drawWhere(); $('hint').textContent = HINT[st.group];
   $('say').textContent = `${st.group} ${same.indexOf(st) + 1} / ${same.length}`;
   try {
-    const img = await readImage(s.src, s.id);
+    const cutout = ready.get(key(s)) || await prepare(s);
     if (mine !== turn) return;
-    const cutout = diecut(img, s, spot(s).fit);
-    await engine.load({ id: s.id, ...cutout, place: () => { const p = spot(s), k = p.fit / s.w; return { fit: cutout.w * k, x: p.x - cutout.pad * k, y: p.y - cutout.pad * k }; } });
+    await engine.load({ id: s.id, ...cutout, place: () => { const p = spot(s), k = p.fit / cutout.src; return { fit: cutout.w * k, x: p.x - cutout.pad * k, y: p.y - cutout.pad * k }; } });
+    prepareRest();
   } catch (e) { if (mine === turn) fail(e.message); }
 }
-$('prev').onclick = () => show(now - 1);
-$('next').onclick = () => show(now + 1);
+// 화살표는 지금 모드 안에서만 넘긴다
+function flip(d) { const all = STAGES.filter(s => s.group === STAGES[now].group); show(STAGES.indexOf(all[(all.indexOf(STAGES[now]) + d + all.length) % all.length])); }
+$('prev').onclick = () => flip(-1);
+$('next').onclick = () => flip(1);
 $('home').onclick = () => HOME ? location.assign(HOME)
   : ask({ title: '마을 가는 길은 준비 중', text: '리하 마을 화면과 아직 이어지지 않았어요.', buttons: [['확인', null, true]] });
 
@@ -168,6 +175,7 @@ async function startRec() {
 async function stopRec(why) {
   if (app.dataset.mode !== 'rec' || !tick) return;
   clearInterval(tick); tick = 0; sfx.play('rec', { variant: 1 });
+  const short = 1000 - (performance.now() - began); if (short > 0) await new Promise(r => setTimeout(r, short));   // 너무 짧으면 빈 영상이 된다
   try { clip = await recorder.stop(); } catch (e) { console.error(e); return recFailed(); }
   clip.url = URL.createObjectURL(clip.blob); clip.file = makeFile(clip); saved = false;
   drawRec(false); mode('result'); drawResult(); note(why || '');
@@ -221,7 +229,7 @@ function drawPlay() {
   else if (!film || film.ended) $('track').firstChild.style.transform = '';
 }
 $('play').onclick = () => { if (!film) return; if (film.paused || film.ended) film.play().catch(e => { console.error(e); note('다시 한번 눌러 주세요'); }); else film.pause(); };
-const note = t => { $('rnote').textContent = t || (saved ? '' : '저장해야 남아요'); };
+const note = t => { $('rnote').textContent = t || ''; };
 
 // 저장: 아이폰은 공유 창의 '비디오 저장'으로 사진 앱에, 그 밖에는 파일로 내려받는다
 const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -252,7 +260,7 @@ $('close').onclick = () => leave(() => { dropClip(); mode('play'); }, '나가기
 $('save').onclick = save;
 
 // ---------- 소리: sounds.html 에서 고른 것을 쓴다
-let picks = {}; try { picks = JSON.parse(localStorage.getItem('riha-sfx')) || {}; } catch (_) { /* 저장을 막아 둔 브라우저 */ }
+let picks = {}; try { picks = JSON.parse(localStorage.getItem('riha-sfx-3')) || {}; } catch (_) { /* 저장을 막아 둔 브라우저 */ }
 const sfx = window.sfx = new Sfx(picks);
 sfx.buttons(document, '#rec');
 
@@ -261,15 +269,15 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('ask').hidden) return closeAsk();
   if (!$('ask').hidden || app.dataset.mode === 'result') return;
   // ←·→: 사진 넘기기, 1~9: 바로 가기, D: 격자 보기
-  if (e.key === 'ArrowLeft') show(now - 1);
-  if (e.key === 'ArrowRight') show(now + 1);
+  if (e.key === 'ArrowLeft') flip(-1);
+  if (e.key === 'ArrowRight') flip(1);
   if (STAGES[e.key - 1]) show(e.key - 1);
   if (e.code === 'KeyD') engine.debug = !engine.debug;
 });
 drawChrome();
 if (!window.PHOTOS || !window.SquishyEngine) fail('사진 파일을 불러오지 못했어요. 주소로 다시 열어 주세요.');
 else {
-  try { engine = window.engine = new SquishyEngine($('stage')); } catch (e) { fail(e.message); }
+  try { engine = window.engine = new SquishyEngine($('stage'), { edge: 6 }); } catch (e) { fail(e.message); }
   if (engine) {
     sfx.attach(engine);
     new ResizeObserver(() => { drawChrome(); if (app.dataset.mode === 'result') drawResult(); if (!$('ask').hidden) drawAsk(); }).observe(app);

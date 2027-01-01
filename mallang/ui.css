@@ -66,6 +66,7 @@ h1, h2, p { margin: 0; font-weight: inherit; }
 #close { position: absolute !important; left: 12px; top: calc(var(--sat) + 12px); }
 #rtitle { position: absolute; left: 76px; right: 76px; top: calc(var(--sat) + 10px); text-align: center; }
 #rtitle .logo { font-size: 36px; line-height: 42px; }
+#rtitle:has(#rnote:empty) .logo { font-size: 44px; line-height: 56px; }
 #rnote { margin: 7px 0 0; white-space: nowrap; font-size: 20px; line-height: 20px; letter-spacing: -.5px; }
 #frame { position: absolute; }
 #paper svg { position: absolute; left: 0; top: 0; overflow: visible; }

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const TYPES = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  const WIDTH = 720, FPS = 30, LIMIT = 60;
+  const WIDTH = 720, FPS = 60, LIMIT = 60;
   const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('풍경 그림을 읽지 못했어요')); i.src = src; });
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -44,12 +44,16 @@
     async start({ back, front, logo, app, w, h, audio }) {
       const s = WIDTH / w, W = WIDTH, H = Math.round(h * s / 2) * 2, c = this.film = canvas(W, H), x = c.getContext('2d', { alpha: false });
       const [b, f] = await Promise.all([this._layer(back, s), this._layer(front, s)]), t = await this._title(logo, app.getBoundingClientRect(), W, H, s);
-      const full = app.clientHeight;
-      this.paint = () => { x.drawImage(b, 0, 0); x.drawImage(t, 0, 0); x.drawImage(this.stage, 0, 0, W, full * s); x.drawImage(f, 0, 0); };
+      b.getContext('2d').globalCompositeOperation = 'source-over'; b.getContext('2d').drawImage(t, 0, 0);
+      const full = app.clientHeight, y = Math.max(0, Math.floor((h - 70) * s)), strip = H - y;   // 앞쪽 땅은 아래 띠에만 있다
+      this.paint = () => { x.drawImage(b, 0, 0, W, H, 0, 0, W, H); x.drawImage(this.stage, 0, 0, W, full * s); x.drawImage(f, 0, y, W, strip, 0, y, W, strip); };
       this.engine.draw(); this.paint(); this.poster = c.toDataURL('image/jpeg', .85);
-      const stream = c.captureStream(FPS); if (audio) audio.getAudioTracks().forEach(a => stream.addTrack(a));
+      // 시계에 맞춰 찍으면 같은 장면이 두 번 담기거나 빠진다. 그린 직후에 한 장씩 넘긴다
+      let stream = c.captureStream(0), track = stream.getVideoTracks()[0];
+      if (!track.requestFrame) { stream = c.captureStream(FPS); track = null; }
+      if (audio) audio.getAudioTracks().forEach(a => stream.addTrack(a));
       const type = PlayRecorder.type(), chunks = [];
-      const r = this.rec = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: 6e6, audioBitsPerSecond: 128e3 });
+      const r = this.rec = new MediaRecorder(stream, { ...(type && { mimeType: type }), videoBitsPerSecond: 5e6, audioBitsPerSecond: 128e3 });
       this.done = new Promise((ok, no) => {
         r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
         r.onerror = e => { this._end(); no(e.error || new Error('녹화 오류')); };
@@ -58,7 +62,15 @@
           blob.size > 1000 ? ok({ blob, mime, sec, poster: this.poster, ext: mime.includes('webm') ? 'webm' : 'mp4', ratio: W / H }) : no(new Error('빈 영상')); };
       });
       this.done.catch(() => {});
-      this.engine.onframe = this.paint; r.start(1000); this.began = performance.now(); this.busy = true;
+      // 화면이 60장보다 빠르면 건너뛰고, 기기가 느려 45장도 못 그리면 고르게 30장으로 낮춘다
+      let last = 0, gap = 1000 / FPS, seen = 0, from = 0;
+      this.engine.onframe = () => {
+        const n = performance.now(); if (!from) from = n;
+        if (++seen === 45 && (n - from) / 44 > 22) gap = 1000 / 30;
+        if (n - last < gap - 4) return;
+        last = n; this.paint(); if (track) track.requestFrame();
+      };
+      r.start(1000); this.began = performance.now(); this.busy = true;
     }
     _end() { this.engine.onframe = null; this.busy = false; }
     stop() { if (this.rec && this.rec.state !== 'inactive') this.rec.stop(); return this.done; }
